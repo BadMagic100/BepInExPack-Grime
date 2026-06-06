@@ -1,8 +1,11 @@
 using Fallout.Common;
+using Fallout.Common.CI.GitHubActions;
 using Fallout.Common.IO;
 using Fallout.Common.Tooling;
 using Octokit;
 using Serilog;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 
@@ -20,6 +23,13 @@ partial class Build : FalloutBuild
     readonly string BepInExVersion;
     [Parameter("The version of GRIME preloader patcher to use (omitting the 'v' prefix)")]
     readonly string PreloaderVersion;
+
+    [Parameter("GitHub token for publishing releases"), Secret]
+    readonly string GitHubToken;
+
+    [Parameter("Artifact path for publishing releases")]
+    readonly AbsolutePath ArtifactDir;
+
 
     [NuGetPackage(
         packageId: "minver-cli",
@@ -80,5 +90,70 @@ partial class Build : FalloutBuild
             string version = MinVer("--tag-prefix v").StdToText().Split('-')[0];
             Log.Information("Packaging version {version}", version);
             Tcli($"build --package-version {version}");
+        });
+
+    Target Publish => _ => _
+        .Requires(() => GitHubToken)
+        .Requires(() => ArtifactDir)
+        .Executes(async () =>
+        {
+            Assert.DirectoryExists(ArtifactDir);
+            IReadOnlyCollection<AbsolutePath> possibleArtifacts = ArtifactDir.GlobFiles("*.zip");
+            Assert.Count(possibleArtifacts, 1);
+            AbsolutePath artifactPath = possibleArtifacts.First();
+
+            bool isDryrun = GitHubActions.Instance == null;
+            if (isDryrun)
+            {
+                Log.Information("Running outside GitHub Actions, running in dryrun mode");
+            }
+
+            string tag;
+            if (isDryrun)
+            {
+                tag = "refs/tags/v0.0.0"[10..];
+            }
+            else
+            {
+                Assert.True(GitHubActions.Instance.Ref.StartsWith("refs/tags/"), "Publish task may only be run on tag pushes");
+                tag = GitHubActions.Instance.Ref[10..];
+            }
+
+            GitHubClient client = new(ProductHeader)
+            {
+                Credentials = new Credentials(GitHubToken)
+            };
+
+            //Log.Information("Publishing {path} to Thunderstore", artifactPath);
+            //if (!isDryrun)
+            //{
+            //    Tcli($"publish --file {artifactPath} --token {ThunderstoreToken}");
+            //}
+            Log.Information("Publishing {path} to GitHub at {tag}", artifactPath, tag);
+            if (!isDryrun)
+            {
+                if (GitHubActions.Instance.Repository.Split('/') is not [string owner, string repo])
+                {
+                    Assert.Fail("Could not extract owner and repo");
+                    return;
+                }
+                Release release = await client.Repository.Release.Create(owner, repo, new NewRelease(tag)
+                {
+                    GenerateReleaseNotes = true,
+                    Draft = true
+                });
+                using FileStream fs = artifactPath.ToFileInfo().OpenRead();
+                await client.Repository.Release.UploadAsset(release, new ReleaseAssetUpload()
+                {
+                    FileName = artifactPath.Name,
+                    ContentType = "application/zip",
+                    RawData = fs,
+                });
+                await client.Repository.Release.Edit(owner, repo, release.Id, new ReleaseUpdate()
+                {
+                    Draft = false,
+                    MakeLatest = MakeLatestQualifier.True,
+                });
+            }
         });
 }
