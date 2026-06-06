@@ -1,0 +1,26 @@
+[config]
+schemaVersion = "0.0.1"
+
+[package]
+namespace = "grime_modding"
+name = "BepInExPack_Grime"
+description = "BepInEx modloader, preconfigured and ready to use for Grime"
+
+websiteUrl = "https://github.com/BadMagic100/BepInExPack-Grime"
+containsNsfwContent = false
+
+# intentionally empty to override tcli's bad defaults
+[package.dependencies]
+
+[build]
+icon = "./icon.png"
+readme = "./README.md"
+outdir = "./bin"
+
+[[build.copy]]
+source = "./unstripped-libs"
+target = "/BepInExPack/BepInEx/gamelibraries"
+
+[[build.copy]]
+source = "./obj/assets"
+target = "/BepInExPack"

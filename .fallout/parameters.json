@@ -1,0 +1,5 @@
+{
+  "$schema": "build.schema.json",
+  "BepInExVersion": "5.4.23.4",
+  "PreloaderVersion": "1.0.0"
+}
