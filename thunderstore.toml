@@ -19,7 +19,7 @@ outdir = "./bin"
 
 [[build.copy]]
 source = "./unstripped-libs"
-target = "/BepInExPack/BepInEx/gamelibraries"
+target = "/BepInExPack/unstripped-libs"
 
 [[build.copy]]
 source = "./obj/assets"
