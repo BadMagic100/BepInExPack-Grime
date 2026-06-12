@@ -26,6 +26,8 @@ partial class Build : FalloutBuild
 
     [Parameter("GitHub token for publishing releases"), Secret]
     readonly string GitHubToken;
+    [Parameter("Thunderstore token for publishing releases"), Secret]
+    readonly string ThunderstoreToken;
 
     [Parameter("Artifact path for publishing releases")]
     readonly AbsolutePath ArtifactDir;
@@ -78,6 +80,9 @@ partial class Build : FalloutBuild
             // override doorstop config with unstripped lib loading
             (RootDirectory / "static-content" / "doorstop_config.ini").CopyToDirectory(BuildAssets, ExistsPolicy.FileOverwrite);
 
+            // apply non-default bepinex config
+            (RootDirectory / "static-content" / "BepInEx.cfg").CopyToDirectory(BuildAssets / "BepInEx" / "config");
+
             // fetch preloader patchers
             Release preloaderRelease = await client.Repository.Release.Get("BadMagic100", "GrimePreloadPatchers", "v" + PreloaderVersion);
             ReleaseAsset preloaderAsset = preloaderRelease.Assets.First(a => a.Name == "GrimePreloadPatchers.zip");
@@ -124,11 +129,11 @@ partial class Build : FalloutBuild
                 Credentials = new Credentials(GitHubToken)
             };
 
-            //Log.Information("Publishing {path} to Thunderstore", artifactPath);
-            //if (!isDryrun)
-            //{
-            //    Tcli($"publish --file {artifactPath} --token {ThunderstoreToken}");
-            //}
+            Log.Information("Publishing {path} to Thunderstore", artifactPath);
+            if (!isDryrun)
+            {
+                Tcli($"publish --file {artifactPath} --token {ThunderstoreToken}");
+            }
             Log.Information("Publishing {path} to GitHub at {tag}", artifactPath, tag);
             if (!isDryrun)
             {
