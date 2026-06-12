@@ -24,3 +24,7 @@ target = "/BepInExPack/unstripped-libs"
 [[build.copy]]
 source = "./obj/assets"
 target = "/BepInExPack"
+
+[publish]
+repository = "https://thunderstore.io"
+communities = [ "grime" ]
